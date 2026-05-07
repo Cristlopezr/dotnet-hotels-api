@@ -1,0 +1,15 @@
+services:
+  db:
+    container_name: sqlserver
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    ports:
+      - 1400:1433
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Password123!
+      MSSQL_PID: "Developer"
+    volumes:
+      - sql_data:/var/opt/mssql
+
+volumes:
+  sql_data:
