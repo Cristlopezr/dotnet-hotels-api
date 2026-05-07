@@ -7,39 +7,30 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HotelListing.Api.Data;
 using HotelListing.Api.DTOs.Hotel;
+using HotelListing.Api.Services;
 
 namespace HotelListing.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
 //Primary constructor
-public class HotelsController(HotelListingDbContext context) : ControllerBase
+public class HotelsController(IHotelsService hotelsService) : ControllerBase
 {
 
     // GET: api/Hotels
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GetHotelsDto>>> GetHotels()
     {
-        var hotels = await context.Hotels.Select(h => new GetHotelsDto(h.Id, h.Name, h.Address, h.Rating, h.CountryId)).ToListAsync();
+        var hotels = await hotelsService.GetHotelsAsync();
 
         return Ok(hotels);
-        //return await context.Hotels
-            //.Include(h => h.Country)
-            //.ToListAsync();
     }
 
     // GET: api/Hotels/5
     [HttpGet("{id}")]
     public async Task<ActionResult<GetHotelDto>> GetHotel(int id)
     {
-        //SELECT * FROM Hotels
-        //LEFT JOIN Countries ON Hotels.CountryId = Countries.CountryId
-        //WHERE Hotels.Id = @id
-        var hotel = await context.Hotels
-            .Where(h => h.Id == id)
-            .Select(h => new GetHotelDto(h.Id, h.Name, h.Address, h.Rating, h.Country!.Name))
-            .FirstOrDefaultAsync();
-
+        var hotel = await hotelsService.GetHotelAsync(id);
         if (hotel == null)
         {
             return NotFound();
@@ -57,28 +48,13 @@ public class HotelsController(HotelListingDbContext context) : ControllerBase
         {
             return BadRequest();
         }
-
-        var hotel = await context.Hotels.FindAsync(id);
-
-        if (hotel == null) {
-
-            return NotFound();
-        }
-
-        hotel.Name = hotelDto.Name;
-        hotel.Address = hotelDto.Address;
-        hotel.Rating = hotelDto.Rating;
-        hotel.CountryId = hotelDto.CountryId;
-
-        context.Entry(hotel).State = EntityState.Modified;
-
         try
         {
-            await context.SaveChangesAsync();
+            await hotelsService.UpdateHotelAsync(id, hotelDto);
         }
         catch (DbUpdateConcurrencyException)
         {
-            if (!HotelExists(id))
+            if(!await hotelsService.HotelExistsAsync(id))
             {
                 return NotFound();
             }
@@ -88,6 +64,7 @@ public class HotelsController(HotelListingDbContext context) : ControllerBase
             }
         }
 
+       
         return NoContent();
     }
 
@@ -96,37 +73,16 @@ public class HotelsController(HotelListingDbContext context) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<GetHotelDto>> PostHotel(CreateHotelDto hotelDto)
     {
-        var hotel = new Hotel
-        {
-            Name = hotelDto.Name,
-            Address = hotelDto.Address,
-            Rating = hotelDto.Rating,
-            CountryId = hotelDto.CountryId,
-        };
-        context.Hotels.Add(hotel);
-        await context.SaveChangesAsync();
-
-        return CreatedAtAction("GetHotel", new { id = hotel.Id }, hotel);
+        var restultDto = await hotelsService.CreateHotelAsync(hotelDto);
+        return CreatedAtAction("GetHotel", new { id = restultDto.Id }, restultDto);
     }
 
     // DELETE: api/Hotels/5
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteHotel(int id)
     {
-        var hotel = await context.Hotels.FindAsync(id);
-        if (hotel == null)
-        {
-            return NotFound();
-        }
-
-        context.Hotels.Remove(hotel);
-        await context.SaveChangesAsync();
+        await hotelsService.DeleteHotelAsync(id);
 
         return NoContent();
-    }
-
-    private bool HotelExists(int id)
-    {
-        return context.Hotels.Any(e => e.Id == id);
     }
 }
