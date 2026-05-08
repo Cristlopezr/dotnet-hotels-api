@@ -1,12 +1,14 @@
-﻿using HotelListing.Api.DTOs.Country;
-using HotelListing.Api.Services;
+﻿using HotelListing.Api.Contracts;
+using HotelListing.Api.Data;
+using HotelListing.Api.DTOs.Country;
+using HotelListing.Api.Results;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HotelListing.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class CountriesController : ControllerBase
+public class CountriesController : BaseApiController
 {
     private readonly ICountriesService _countriesService;
 
@@ -19,22 +21,16 @@ public class CountriesController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GetCountriesDto>>> GetCountries()
     {
-        var countries = await _countriesService.GetCountriesAsync();
-        return Ok(countries);
+        var result = await _countriesService.GetCountriesAsync();
+        return ToActionResult(result);
     }
 
     // GET: api/Countries/5
     [HttpGet("{id}")]
     public async Task<ActionResult<GetCountryDto>> GetCountry(int id)
     {
-        var country = await _countriesService.GetCountryAsync(id);
-
-        if (country == null)
-        {
-            return NotFound();
-        }
-
-        return country;
+        var result = await _countriesService.GetCountryAsync(id);
+        return ToActionResult(result);
     }
 
     // PUT: api/Countries/5
@@ -42,16 +38,11 @@ public class CountriesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> PutCountry(int id, UpdateCountryDto countryDto)
     {
-        Console.WriteLine("El id es: "+ id);
-        Console.WriteLine("El CountryId es: "+ countryDto.Id);
-        if (id != countryDto.Id)
-        {
-            return BadRequest();
-        }
+        Console.WriteLine("El id es: " + id);
+        Console.WriteLine("El CountryId es: " + countryDto.Id);
+        var result = await _countriesService.UpdateCountryAsync(id, countryDto);
 
-        await _countriesService.UpdateCountryAsync(id, countryDto);
-
-        return NoContent();
+        return ToActionResult(result);
     }
 
     // POST: api/Countries
@@ -59,17 +50,18 @@ public class CountriesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<GetCountryDto>> PostCountry(CreateCountryDto countryDto)
     {
-        var resultDto = await _countriesService.CreateCountryAsync(countryDto);
+        var result = await _countriesService.CreateCountryAsync(countryDto);
+        if (!result.IsSuccess) return MapErroresToResponse(result.Errors);
 
-        return CreatedAtAction("GetCountry", new { id = resultDto.Id }, resultDto);
+        return CreatedAtAction(nameof(GetCountry), new { id = result.Value!.Id }, result.Value);
     }
 
     // DELETE: api/Countries/5
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCountry(int id)
     {
-
-        await _countriesService.DeleteCountryAsync(id);
-        return NoContent();
+        var result = await _countriesService.DeleteCountryAsync(id);
+        return ToActionResult(result);
     }
+
 }

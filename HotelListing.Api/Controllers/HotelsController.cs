@@ -1,42 +1,39 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using HotelListing.Api.Contracts;
+using HotelListing.Api.Data;
+using HotelListing.Api.DTOs.Hotel;
+using HotelListing.Api.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using HotelListing.Api.Data;
-using HotelListing.Api.DTOs.Hotel;
-using HotelListing.Api.Services;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace HotelListing.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
 //Primary constructor
-public class HotelsController(IHotelsService hotelsService) : ControllerBase
+public class HotelsController(IHotelsService hotelsService) : BaseApiController
 {
 
     // GET: api/Hotels
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GetHotelsDto>>> GetHotels()
     {
-        var hotels = await hotelsService.GetHotelsAsync();
+        var result = await hotelsService.GetHotelsAsync();
 
-        return Ok(hotels);
+        return ToActionResult(result);
     }
 
     // GET: api/Hotels/5
     [HttpGet("{id}")]
     public async Task<ActionResult<GetHotelDto>> GetHotel(int id)
     {
-        var hotel = await hotelsService.GetHotelAsync(id);
-        if (hotel == null)
-        {
-            return NotFound();
-        }
+        var result = await hotelsService.GetHotelAsync(id);
 
-        return hotel;
+        return ToActionResult(result);
     }
 
     // PUT: api/Hotels/5
@@ -44,28 +41,8 @@ public class HotelsController(IHotelsService hotelsService) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> PutHotel(int id, UpdateHotelDto hotelDto)
     {
-        if (id != hotelDto.Id)
-        {
-            return BadRequest();
-        }
-        try
-        {
-            await hotelsService.UpdateHotelAsync(id, hotelDto);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if(!await hotelsService.HotelExistsAsync(id))
-            {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
-        }
-
-       
-        return NoContent();
+          var result = await hotelsService.UpdateHotelAsync(id, hotelDto);
+          return ToActionResult(result);
     }
 
     // POST: api/Hotels
@@ -73,16 +50,17 @@ public class HotelsController(IHotelsService hotelsService) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<GetHotelDto>> PostHotel(CreateHotelDto hotelDto)
     {
-        var restultDto = await hotelsService.CreateHotelAsync(hotelDto);
-        return CreatedAtAction("GetHotel", new { id = restultDto.Id }, restultDto);
+        var result = await hotelsService.CreateHotelAsync(hotelDto);
+
+        if (!result.IsSuccess) return MapErroresToResponse(result.Errors);
+        return CreatedAtAction("GetHotel", new { id = result.Value!.Id }, result.Value);
     }
 
     // DELETE: api/Hotels/5
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteHotel(int id)
     {
-        await hotelsService.DeleteHotelAsync(id);
-
-        return NoContent();
+        var result = await hotelsService.DeleteHotelAsync(id);
+        return ToActionResult(result);
     }
 }
